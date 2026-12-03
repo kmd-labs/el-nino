@@ -23,6 +23,8 @@ const URL_DETREND = 'https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/
 const URL_SSTOI = 'https://www.cpc.ncep.noaa.gov/data/indices/sstoi.indices';
 const URL_WEEKLY = 'https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for';
 
+const URL_ONI = 'https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt';
+
 /** Peak ONI thresholds. `super` and `nino` mirror EnsoMathService.category(). */
 const TIERS = { super: 2.0, strong: 1.5, moderate: 1.0, weak: 0.5 };
 
@@ -231,6 +233,41 @@ function spliceSeries(detrend, sstoi) {
     spliceFrom: appended.length ? appended[0].key : null,
     spliceCount: appended.length
   };
+}
+
+const SEASONS = ['DJF', 'JFM', 'FMA', 'MAM', 'AMJ', 'MJJ', 'JJA', 'JAS', 'ASO', 'SON', 'OND', 'NDJ'];
+
+/** `SEAS YR TOTAL ANOM` → Map of the season's last month (`2026-10` for ASO 2026) → official ONI. */
+function parseOni(text) {
+  const out = new Map();
+  for (const line of text.split('\n')) {
+    const [season, year, , value] = line.trim().split(/\s+/);
+    const i = SEASONS.indexOf(season);
+    const y = Number(year);
+    const oni = Number(value);
+    if (i < 0 || !Number.isInteger(y) || !Number.isFinite(oni)) continue;
+    const end = i + 2; // DJF ends in February; NDJ ends in January of the next year
+    out.set(end > 12 ? monthKey(y + 1, end - 12) : monthKey(y, end), oni);
+  }
+  return out;
+}
+
+/**
+ * Published seasons take NOAA's official ONI. Later months have none yet, so the computed running
+ * mean is shifted by the gap between the two at the last published season.
+ */
+function applyOfficialOni(months, computed, official) {
+  let last = -1;
+  months.forEach((d, i) => {
+    if (computed[i] !== null && official.has(d.key)) last = i;
+  });
+  const offset = last < 0 ? 0 : round2(official.get(months[last].key) - computed[last]);
+  const oni = computed.map((v, i) => {
+    if (v === null) return null;
+    if (i > last) return round2(v + offset);
+    return official.get(months[i].key) ?? v;
+  });
+  return { oni, offset, lastOfficial: last < 0 ? null : months[last].key };
 }
 
 /** 3-month centred-trailing running mean, the convention the ONI uses. */
@@ -447,7 +484,15 @@ async function main() {
   }
 
   const { months, offset, spliceFrom, spliceCount } = spliceSeries(detrend, sstoi);
-  const oni = oniSeries(months);
+  // Optional: without the official table the computed running mean is kept as is.
+  let official = new Map();
+  try {
+    official = parseOni(await fetchText(URL_ONI));
+  } catch (err) {
+    console.warn(`Official ONI unavailable (${err.message}); using the computed running mean.`);
+  }
+  const { oni, offset: oniOffset, lastOfficial } = applyOfficialOni(months, oniSeries(months), official);
+  console.log(`Official ONI through ${lastOfficial ?? 'n/a'}; later months shifted by ${oniOffset} °C`);
   console.log(`Series: ${months[0].key} → ${months[months.length - 1].key} (${months.length} months), `
     + `spliced ${spliceCount} month(s) from sstoi with offset ${offset >= 0 ? '+' : ''}${offset} °C`);
 
@@ -458,6 +503,7 @@ async function main() {
 
   const provisional = buildProvisional(months, parseWeekly(weeklyText), timelineMeta);
   if (provisional) {
+    provisional.oni = round2(provisional.oni + oniOffset);
     console.log(`Provisional/Estimated ${provisional.month}: ONI ${provisional.oni >= 0 ? '+' : ''}${provisional.oni} `
       + `from ${provisional.weeks} observation(s) to ${provisional.lastWeek} `
       + `(anomaly ${provisional.weeklyAnom}, base correction ${provisional.offset >= 0 ? '+' : ''}${provisional.offset})`);
@@ -484,6 +530,11 @@ async function main() {
     schema: 1,
     fetchedAt: new Date().toISOString(),
     sources: [
+      {
+        id: 'cpc-oni',
+        title: 'NOAA CPC — Oceanic Niño Index (official 3-month running mean)',
+        url: URL_ONI
+      },
       {
         id: 'cpc-detrend-nino34',
         title: 'NOAA CPC — Niño 3.4 against a trend-adjusted climatology, monthly from 1950',
