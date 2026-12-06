@@ -263,7 +263,8 @@ function applyOfficialOni(months, computed, official) {
   });
   const offset = last < 0 ? 0 : round2(official.get(months[last].key) - computed[last]);
   const oni = computed.map((v, i) => {
-    if (v === null) return null;
+    // The first two months have no computed mean, but NOAA's table still covers DJF 1950.
+    if (v === null) return official.get(months[i].key) ?? null;
     if (i > last) return round2(v + offset);
     return official.get(months[i].key) ?? v;
   });

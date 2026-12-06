@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import h5wasm from 'h5wasm/node';
+import { URL_WEEKLY, alignNino34, parseWeeklyNino34 } from './lib/nino34-weekly.mjs';
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const OUT_META = resolve(DIR, '../src/assets/data/timeline-meta.json');
@@ -612,7 +613,8 @@ async function main() {
       const slice = existingBin.subarray(i * FRAME_POINTS, (i + 1) * FRAME_POINTS);
       grids.push(new Uint8Array(slice));
       validDates.push({ iso: existingObservedKfs[i].date });
-      nino34Values.push(existingObservedKfs[i].nino34);
+      // `nino34Oisst` is our own box mean; older files only stored that, as `nino34`.
+      nino34Values.push(existingObservedKfs[i].nino34Oisst ?? existingObservedKfs[i].nino34);
     }
   }
 
@@ -687,7 +689,26 @@ async function main() {
   }
 
   const allDates = [...validDates];
-  const allNino34 = [...nino34Values];
+
+  // Align our Niño 3.4 with the index NOAA CPC publishes (see scripts/lib/nino34-weekly.mjs).
+  let weekly = null;
+  try {
+    const buf = await fetchWithRetry(URL_WEEKLY);
+    if (!buf) throw new Error('no response');
+    weekly = parseWeeklyNino34(buf.toString('utf8'));
+    if (weekly.size === 0) throw new Error('no weeks parsed');
+  } catch (err) {
+    console.warn(`CPC weekly Niño 3.4 unavailable (${err.message}); keeping the previous alignment.`);
+  }
+  const previous = {
+    byDate: new Map((existingMeta?.keyframes ?? [])
+      .filter(k => !k.forecast && k.nino34Oisst !== undefined)
+      .map(k => [k.date, k.nino34])),
+    bias: existingMeta?.nino34Bias ?? 0
+  };
+  const aligned = alignNino34(allDates.map(d => d.iso), nino34Values, weekly, previous);
+  const allNino34 = aligned.values;
+  console.log(`Niño 3.4: ${aligned.matched} frame(s) set from CPC weekly, later frames shifted by ${-aligned.bias} °C`);
 
   // Compress with gzip
   console.log(`Compressing ${totalFrames} frames (${(combinedBin.byteLength / 1024 / 1024).toFixed(1)} MB uncompressed)...`);
@@ -706,6 +727,7 @@ async function main() {
       date: item.iso,
       s: round3(s),
       nino34,
+      nino34Oisst: nino34Values[idx],
       now: isNow || undefined
     };
   });
@@ -718,6 +740,8 @@ async function main() {
     grid: { step: 0.5, nLat: N_LAT, nLon: N_LON, lat0: -89.75, lon0: -179.75 },
     airGrid: { step: AIR_STEP, nLat: AIR_N_LAT, nLon: AIR_N_LON, lat0: AIR_LAT0, lon0: AIR_LON0 },
     totalFrames,
+    nino34Source: URL_WEEKLY,
+    nino34Bias: aligned.bias,
     binFile: 'assets/data/timeline-sst.bin.gz',
     keyframes: keyframesMeta,
     openMeteo: liveOpenMeteo || existingMeta?.openMeteo || undefined,

@@ -106,7 +106,10 @@ ASCII ONI file (only `ONI_v5.php` as HTML), hence the 3-month running mean compu
 files plus an Open-Meteo wind/wave "current" snapshot and writes two committed assets:
 
 - `src/assets/data/timeline-meta.json` — grid description, keyframe list (`date`, `s`, `nino34`, `now`,
-  `forecast`) and the embedded `openMeteo` snapshot.
+  `forecast`) and the embedded `openMeteo` snapshot. `nino34` is NOAA CPC's weekly Niño 3.4
+  (`wksst9120.for`) wherever CPC has published that week; frames newer than that are our own single-day
+  OISST box mean (`nino34Oisst`, kept on every frame) shifted by `nino34Bias`, the median gap over the
+  last 8 matched weeks (`scripts/lib/nino34-weekly.mjs`). The raw box mean runs 0.1–0.3 °C warm of CPC.
 - `src/assets/data/timeline-sst.bin.gz` — all frames concatenated as packed `Uint8` (720 × 360 = 259,200
   bytes per frame; byte `255` = no data i.e. land/ice/poles, otherwise °C = `byte * 0.2 − 5.0`).
 
@@ -206,7 +209,9 @@ anything drawn *on* it (wind streaks) needs a per-theme colour too.
 
 `.github/workflows/deploy.yml` deploys to GitHub Pages on push to `main`, on `workflow_dispatch`, and
 **every 3 hours** — each run bumps the submodule, re-runs `npm run fetch:weather` and `npm run fetch:history`
-(both tolerate failure, keeping the committed snapshot) and builds with `--base-href /el-nino/`. Running
+(both tolerate failure, keeping the committed snapshot) and builds with `--base-href /el-nino/` — but
+never commits what it fetched. `.github/workflows/update-weather.yml` (daily, as `kmd-bot`) runs the same
+two fetches and commits the result, which is the only thing that keeps the committed copies current. Running
 either fetch locally is rarely needed; expect the data assets to drift underneath you.
 
 Note: the architecture tree in `README.md` is stale (it still lists `control-panel/`, local `ui/button`,

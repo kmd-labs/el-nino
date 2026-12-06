@@ -54,6 +54,12 @@ jobs:
       - name: Fetch latest sea-surface temperature and weather
         run: npm run fetch:weather
 
+      # After the weather fetch: the in-progress month is estimated from timeline-meta.json.
+      # Without this step the committed record (and the Cycles chart in local builds) only
+      # changed when someone ran it by hand; deploy.yml refetches it but never commits it.
+      - name: Fetch ENSO history and analog forecast (NOAA CPC)
+        run: npm run fetch:history
+
       - name: Commit updated data
         run: |
           if git diff --quiet -- src/assets/data; then
