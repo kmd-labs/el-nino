@@ -397,24 +397,6 @@ export class CyclesViewComponent implements AfterViewInit, OnDestroy {
       }
     }
 
-    // ── and the level the record puts the slider's day at ──
-    // This axis is ONI, so the marker has to be ONI too. The analytic ramp that used
-    // to feed it is a different quantity altogether: at NOW it reads +1.29 against an
-    // observed +2.93, and the line landed well below the event it was marking.
-    const sliderOni = sliderDate ? this.history.oniAt(sliderDate.toISOString().slice(0, 10)) : null;
-    if (sliderOni !== null && sliderOni > ONI_MIN && sliderOni < ONI_MAX) {
-      ctx.setLineDash([2, 5]);
-      ctx.strokeStyle = cSuper;
-      ctx.lineWidth = 1.2;
-      ctx.globalAlpha = 0.55;
-      ctx.beginPath();
-      ctx.moveTo(padL, Y(sliderOni));
-      ctx.lineTo(padL + plotW, Y(sliderOni));
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      ctx.setLineDash([]);
-    }
-
     // ── forecast fan, continuing the current event on the same axis ──
     const f = data.forecast;
     if (f) {
