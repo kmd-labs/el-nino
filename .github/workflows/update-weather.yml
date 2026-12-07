@@ -54,6 +54,9 @@ jobs:
       - name: Fetch latest sea-surface temperature and weather
         run: npm run fetch:weather
 
+      - name: Fetch latest ENSO history and analog forecast
+        run: npm run fetch:history
+
       - name: Commit updated data
         run: |
           if git diff --quiet -- src/assets/data; then

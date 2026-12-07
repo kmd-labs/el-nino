@@ -95,13 +95,17 @@ describe('MapDockComponent', () => {
   });
 
   it('identifies live/now state correctly at the end of the slider', () => {
-    const { dock, state } = setup(RECORD);
+    const { dock, state, fixture } = setup(RECORD);
 
     state.sCur.set(-1.8);
     expect(dock.isNow()).toBe(false);
 
     state.sCur.set(1.4);
     expect(dock.isNow()).toBe(true);
+    fixture.detectChanges();
+    const pill: HTMLElement | null = fixture.nativeElement.querySelector('.dock__status-pill--live');
+    expect(pill).toBeTruthy();
+    expect(getComputedStyle(pill!).textTransform).not.toBe('uppercase');
   });
 
   it('generates phaseTicks across the slider rail', () => {

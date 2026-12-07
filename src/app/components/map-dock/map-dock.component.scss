@@ -43,10 +43,8 @@
     height: 24px;
     padding: 0 8px;
     border-radius: radius("pill");
-    font-size: font-size("xxs");
-    font-weight: font-weight("bold");
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: font-size("xs");
+    font-weight: font-weight("semibold");
     flex-shrink: 0;
     line-height: 1;
     cursor: default;
@@ -330,9 +328,9 @@
 
     &__status-pill {
       height: 20px;
-      padding: 0 5px;
-      font-size: 9px;
-      gap: 3px;
+      padding: 0 6px;
+      font-size: 11px;
+      gap: 4px;
     }
 
 
@@ -594,9 +592,9 @@
 
     &__status-pill {
       height: 20px;
-      padding: 0 5px;
-      font-size: 9px;
-      gap: 3px;
+      padding: 0 6px;
+      font-size: 11px;
+      gap: 4px;
     }
 
     &__live-dot {
