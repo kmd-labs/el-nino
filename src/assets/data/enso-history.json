@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetchedAt": "2026-12-27T11:45:56.699Z",
+  "fetchedAt": "2026-12-28T14:11:30.527Z",
   "sources": [
     {
       "id": "cpc-oni",
@@ -1888,19 +1888,19 @@
   },
   "provisional": {
     "month": "2026-12",
-    "anom": 3.61,
+    "anom": 3.62,
     "oni": 2.97,
-    "weeks": 3,
-    "lastWeek": "2026-12-16",
+    "weeks": 4,
+    "lastWeek": "2026-12-23",
     "weeklyAnom": 3.6,
     "offset": 0.04
   },
   "estimated": {
     "month": "2026-12",
-    "anom": 3.61,
+    "anom": 3.62,
     "oni": 2.97,
-    "weeks": 3,
-    "lastWeek": "2026-12-16",
+    "weeks": 4,
+    "lastWeek": "2026-12-23",
     "weeklyAnom": 3.6,
     "offset": 0.04
   },
